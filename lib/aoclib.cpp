@@ -11,3 +11,11 @@ std::vector<int> readNumbers(std::string path) {
 
   return numbers;
 }
+
+std::string readString(std::string path) {
+  std::ifstream file(path);
+  std::stringstream buffer;
+  buffer << file.rdbuf();
+
+  return buffer.str();
+}
