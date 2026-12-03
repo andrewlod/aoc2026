@@ -12,6 +12,18 @@ std::vector<int> readNumbers(std::string path) {
   return numbers;
 }
 
+std::vector<std::string> readLines(std::string path){
+  std::ifstream file(path);
+  std::string line;
+  std::vector<std::string> lines;
+  while (std::getline(file, line))
+  {
+    lines.push_back(line);
+  }
+
+  return lines;
+}
+
 std::string readString(std::string path) {
   std::ifstream file(path);
   std::stringstream buffer;
