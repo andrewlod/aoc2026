@@ -94,7 +94,7 @@ void backtrackButtons(unordered_set<int> &numbers, const vector<function<string(
 }
 
 int main(int argc, char **argv) {
-  auto rawSequences = readString("day4/assets/input5.txt");
+  auto rawSequences = readString("day5/assets/input5.txt");
 
   vector<function<string(string)>> buttons;
   string sequence = "";
