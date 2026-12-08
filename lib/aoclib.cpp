@@ -40,3 +40,7 @@ std::string replaceAll(std::string str, const std::string& from, const std::stri
     }
     return str;
 }
+
+bool contains(const std::string& str, const std::string& substring){
+  return str.find(substring) != std::string::npos;
+}
