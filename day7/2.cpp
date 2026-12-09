@@ -4,50 +4,38 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <z3++.h>
 using namespace std;
 
-enum class CoordStatus {
-  UNRESOLVED,
-  RESOLVED
-};
-
-enum class CoordType {
-  DIRECT,
-  OFFSET,
-  MIDPOINT
-};
-
-// There can be multiple statements about a single coord, so refactor this into a system of equations
-typedef struct Coords{
-  int x;
-  int y;
-  CoordStatus status;
-  CoordType type;
-  string relative;
-  string relative2;
-} Coords;
+typedef struct Expression2D{
+  z3::expr x;
+  z3::expr y;
+} Expression2D;
 
 int main(int argc, char **argv) {
   auto rawCoords = readLines("day7/assets/input7.txt");
 
-  unordered_map<string, Coords> coords;
+  z3::context ctxX, ctxY;
+  z3::solver solverX(ctxX);
+  z3::solver solverY(ctxY);
+  unordered_map<string, Expression2D> expressions;
   for(auto line : rawCoords){
     auto firstSpace = line.find(" ");
     string id = line.substr(0, firstSpace);
-    if(auto search = coords.find(id); search != coords.end()){
-      cout << id << endl;
+    if(auto search = expressions.find(id); search == expressions.end()){
+      expressions.emplace(id, Expression2D{
+        ctxX.real_const(id.c_str()),
+        ctxY.real_const(id.c_str())
+      });
     }
     if(contains(line, "is at")){
       auto isAt = line.find("is at");
       auto comma = line.find(",");
       string x = line.substr(isAt + 6, comma-isAt-6);
       string y = line.substr(comma+1,line.size()-comma);
-      coords[id] = {
-        stoi(x),
-        stoi(y),
-        CoordStatus::RESOLVED,
-        CoordType::DIRECT
-      };
+
+      solverX.add(expressions.at(id).x == stoi(x));
+      solverY.add(expressions.at(id).y == stoi(y));
     }else if(contains(line, "from")){
       auto is = line.find("is");
       auto comma = line.find(",");
@@ -55,54 +43,49 @@ int main(int argc, char **argv) {
       string x = line.substr(is + 3, comma-is-3);
       string y = line.substr(comma+1,from-comma-1);
       string relative = line.substr(from+5, line.size()-from-5);
-      coords[id] = {
-        stoi(x),
-        stoi(y),
-        CoordStatus::UNRESOLVED,
-        CoordType::OFFSET,
-        relative
-      };
+
+      if(auto search = expressions.find(relative); search == expressions.end()){
+        expressions.emplace(relative, Expression2D{
+          ctxX.real_const(relative.c_str()),
+          ctxY.real_const(relative.c_str())
+        });
+      }
+
+      solverX.add(expressions.at(id).x == expressions.at(relative).x + stoi(x));
+      solverY.add(expressions.at(id).y == expressions.at(relative).y + stoi(y));
     }else if(contains(line, "is between")){
       auto isBetween = line.find("is between");
       auto andPos = line.find("and");
       string relative = line.substr(isBetween+11, andPos-isBetween-12);
       string relative2 = line.substr(andPos+4, line.size()-andPos-4);
-      coords[id] = {
-        -1,
-        -1,
-        CoordStatus::UNRESOLVED,
-        CoordType::MIDPOINT,
-        relative, relative2
-      };
-    }
-  }
 
-  while(coords["X"].status == CoordStatus::UNRESOLVED){
-    for(auto &pair : coords){
-      Coords &coord = pair.second;
-      if(coord.status == CoordStatus::RESOLVED) continue;
-
-      if(coord.type == CoordType::OFFSET){
-        auto relative = coords[coord.relative];
-        if(relative.status == CoordStatus::UNRESOLVED) continue;
-
-        coord.x += relative.x;
-        coord.y += relative.y;
-        coord.status = CoordStatus::RESOLVED;
-      }else if(coord.type == CoordType::MIDPOINT){
-        auto relative = coords[coord.relative];
-        auto relative2 = coords[coord.relative2];
-
-        if(relative.status == CoordStatus::UNRESOLVED || relative2.status == CoordStatus::UNRESOLVED) continue;
-
-        coord.x = (relative.x + relative2.x) / 2;
-        coord.y = (relative.y + relative2.y) / 2;
-        coord.status = CoordStatus::RESOLVED;
+      if(auto search = expressions.find(relative); search == expressions.end()){
+        expressions.emplace(relative, Expression2D{
+          ctxX.real_const(relative.c_str()),
+          ctxY.real_const(relative.c_str())
+        });
       }
+      if(auto search = expressions.find(relative2); search == expressions.end()){
+        expressions.emplace(relative2, Expression2D{
+          ctxX.real_const(relative2.c_str()),
+          ctxY.real_const(relative2.c_str())
+        });
+      }
+
+      solverX.add(2 * expressions.at(id).x == (expressions.at(relative).x + expressions.at(relative2).x));
+      solverY.add(2 * expressions.at(id).y == (expressions.at(relative).y + expressions.at(relative2).y));
     }
   }
 
-  cout << "(" << coords["X"].x << ", " << coords["X"].y << ")" << endl;
+  if(solverX.check() == z3::sat){
+    z3::model m = solverX.get_model();
+    cout << "X: " << m.eval(expressions.at("X").x) << endl;
+  }
+
+  if(solverY.check() == z3::sat){
+    z3::model m = solverY.get_model();
+    cout << "Y: " << m.eval(expressions.at("X").y) << endl;
+  }
 
   return 0;
 }
