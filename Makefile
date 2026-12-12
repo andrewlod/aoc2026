@@ -7,4 +7,5 @@ build:
 		-L/home/trainline/random/aoc-2026/third_party/z3/bin \
 		-Wl,-rpath,/home/trainline/random/aoc-2026/third_party/z3/bin \
 		-lz3 \
+		-O2 \
 		-o aoc-${DAY}-${NUM}
